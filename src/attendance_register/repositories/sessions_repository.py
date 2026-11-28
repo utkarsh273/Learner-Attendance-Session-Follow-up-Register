@@ -1,4 +1,6 @@
 from datetime import date
+import sqlite3 as sq
+
 from attendance_register.utils.database import create_repository_connection
 from attendance_register.models import Session
 from attendance_register.utils.validators import (
@@ -107,17 +109,23 @@ def create_session(
     session_date = _validate_session_date(session_date)
     session_topic = validate_non_empty_text(session_topic, "Session topic")
 
-    cursor.execute(
-        """
-        INSERT INTO sessions (
-            batch_id, session_timing, session_start_date,
-            session_topic, trainer_name
+    try:
+        cursor.execute(
+            """
+            INSERT INTO sessions (
+                batch_id, session_timing, session_start_date,
+                session_topic, trainer_name
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (batch_id, session_timing, session_date, session_topic.strip(), trainer_name),
         )
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (batch_id, session_timing, session_date, session_topic.strip(), trainer_name),
-    )
-    conn.commit()
+        conn.commit()
+    except sq.IntegrityError as error:
+        conn.rollback()
+        if "UNIQUE constraint failed: sessions.batch_id" in str(error):
+            raise ValueError("This session already exists.") from error
+        raise
     return cursor.lastrowid
 
 
