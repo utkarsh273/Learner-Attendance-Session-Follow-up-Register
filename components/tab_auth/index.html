@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+<script>
+(() => {
+  const storageKey = "learner_register_auth_session";
+
+  function send(type, payload = {}) {
+    window.parent.postMessage(
+      { isStreamlitMessage: true, type, ...payload },
+      "*"
+    );
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const data = event.data || {};
+    if (data.type !== "streamlit:render") return;
+
+    const args = data.args || {};
+    let result = "";
+
+    try {
+      if (args.mode === "set") {
+        const token = String(args.token || "");
+        if (!token) {
+          result = "";
+        } else {
+          window.sessionStorage.setItem(storageKey, token);
+          result = token;
+        }
+      } else if (args.mode === "clear") {
+        window.sessionStorage.removeItem(storageKey);
+        result = "";
+      } else if (args.mode === "get") {
+        result = window.sessionStorage.getItem(storageKey) || "";
+      }
+    } catch (_) {
+      result = "";
+    }
+
+    send("streamlit:setComponentValue", { value: result });
+    send("streamlit:setFrameHeight", { height: 0 });
+  });
+
+  send("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>
